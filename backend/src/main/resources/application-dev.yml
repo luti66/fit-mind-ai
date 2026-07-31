@@ -1,0 +1,11 @@
+# Development profile - local PostgreSQL + detailed errors
+server:
+  error:
+    include-message: always
+    include-stacktrace: always
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fitmind
+    username: fitmind
+    password: fitmind
