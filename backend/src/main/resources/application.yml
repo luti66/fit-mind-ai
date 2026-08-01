@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: fitmind-ai
+
+  # DeepSeek OpenAI-compatible API - keys come from environment only
+  ai:
+    model:
+      chat: openai
+      embedding: disabled
+      image: disabled
+      audio:
+        speech: disabled
+        transcription: disabled
+      moderation: disabled
+    openai:
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      api-key: ${DEEPSEEK_API_KEY:sk-demo-placeholder}
+      chat:
+        options:
+          model: ${DEEPSEEK_MODEL:deepseek-chat}
+
+  # Default (dev-friendly) datasource; override in application-prod.yml via env
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/fitmind}
+    username: ${DATABASE_USERNAME:fitmind}
+    password: ${DATABASE_PASSWORD:fitmind}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+fitmind:
+  memory:
+    context-limit: 50
+    daily-review-min-importance: 0.3
+    decay-protection-threshold: 0.8
+    prune-floor: 0.05
+    compress-min-group-size: 3
+    compress-importance-threshold: 0.35
+    risk-min-importance: 0.4
+    decay-interval-hours: 6
+    compression-interval-hours: 24
+    purge-interval-hours: 12
+
+  agent:
+    daily-review-hour: 22
+    default-user-id: 00000000-0000-0000-0000-000000000001
+
+  ai:
+    provider: ${AI_PROVIDER:mock}
+    deepseek-api-key: ${DEEPSEEK_API_KEY:}
