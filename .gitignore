@@ -1,13 +1,26 @@
+# Node
 node_modules/
 dist/
+
+# Java
 target/
+*.class
+
+# IDE
+.vscode/
+.idea/
+
+# Environment
 .env
 .env.local
+application-prod.yml
+
+# Logs
 *.log
-.DS_Store
-Thumbs.db
+*.err
+
+# Build
 work/
 outputs/
-frontend/work/
 frontend/.vite/
-backend/.mvn/
+backend/target/
