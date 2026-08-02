@@ -61,10 +61,45 @@
 
     <!-- Key metrics -->
     <section class="grid animate-in gap-4 sm:grid-cols-2 xl:grid-cols-4" style="animation-delay: 0.08s">
-      <MetricCard label="当前体重" :value="store.user.weightKg" unit="kg" accent="#2563eb" icon="Scale" :spark="weightSpark" :hint="`近7日变化 ${weekDelta} kg`" :animate="true" :decimals="1" />
-      <MetricCard label="BMI" :value="store.bmi" accent="#7c3aed" icon="Activity" :hint="bmiHint" :animate="true" :decimals="1" />
-      <MetricCard label="今日完成率" :value="`${store.completionRate}%`" accent="#16a34a" icon="Target" :hint="`已完成 ${store.completedTasks} 项任务`" />
-      <MetricCard label="身高" :value="store.user.heightCm" unit="cm" accent="#0891b2" icon="Ruler" hint="来自健康档案" :animate="true" />
+     <MetricCard
+        label="当前体重"
+        :value="store.user.weightKg"
+        unit="kg"
+        accent="#2563eb"
+        :icon="Scale"
+        :spark="weightSpark"
+        :hint="`近7日变化 ${weekDelta} kg`"
+        :animate="true"
+        :decimals="1"
+/>
+
+<MetricCard
+  label="BMI"
+  :value="store.bmi"
+  accent="#7c3aed"
+  :icon="Activity"
+  :hint="bmiHint"
+  :animate="true"
+  :decimals="1"
+/>
+
+<MetricCard
+  label="今日完成率"
+  :value="`${store.completionRate}%`"
+  accent="#16a34a"
+  :icon="Target"
+  :hint="`已完成 ${store.completedTasks} 项任务`"
+/>
+
+<MetricCard
+  label="身高"
+  :value="store.user.heightCm"
+  unit="cm"
+  accent="#0891b2"
+  :icon="Ruler"
+  hint="来自健康档案"
+  :animate="true"
+/>
     </section>
 
     <!-- AI advice + tasks + insights -->

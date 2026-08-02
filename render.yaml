@@ -9,7 +9,7 @@ services:
     rootDir: backend
     plan: free
     buildCommand: mvn clean package
-    startCommand: java -jar target/*.jar
+    startCommand: java -jar target/fitmind-ai-backend-0.1.0.jar
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
