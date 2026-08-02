@@ -10,7 +10,7 @@ import type {
 
 
 /**
- * API client for FitMind backend.
+ * FitMind API Client
  *
  * Production:
  * VITE_API_BASE_URL=https://xxx.ngrok-free.dev/api
@@ -19,86 +19,135 @@ import type {
  * /api -> vite proxy -> localhost:8080/api
  */
 
-const baseURL: string = import.meta.env.VITE_API_BASE_URL || '/api';
+const baseURL: string =
+  import.meta.env.VITE_API_BASE_URL || '/api';
+
 
 
 /**
- * 普通 JSON 请求
+ * 普通接口请求
  *
- * 兼容:
+ * 支持:
  *
- * 1. Spring ApiResponse:
+ * Spring Boot:
  * {
  *   success:true,
  *   data:{}
  * }
  *
- * 2. 直接返回:
+ * 普通JSON:
  * {
  *   xxx:"xxx"
  * }
+ *
  */
 async function request<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<T> {
 
+
   let response: Response;
+
 
   try {
 
-    response = await fetch(`${baseURL}${path}`, {
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      ...init
-    });
 
-  } catch {
+    response = await fetch(
+      `${baseURL}${path}`,
+      {
+        headers:{
+          'Content-Type':'application/json',
+
+          'ngrok-skip-browser-warning': 'true'
+
+        },
+        ...init
+      }
+    );
+
+
+  } catch(error) {
+
 
     throw new Error(
       `无法连接后端服务（${baseURL}）`
     );
 
+
   }
 
 
-  let body: any;
+
+  let body:any = null;
+
+
 
   try {
 
+
     body = await response.json();
+
 
   } catch {
 
+
     throw new Error(
-      '接口返回格式错误'
+      '接口返回不是JSON格式'
     );
+
 
   }
 
 
-  if (!response.ok) {
+
+  /**
+   * 调试接口返回
+   */
+  console.log(
+    '[API]',
+    path,
+    body
+  );
+
+
+
+  /**
+   * HTTP错误
+   */
+  if(!response.ok){
+
 
     throw new Error(
       body?.message ||
       `HTTP ${response.status}`
     );
 
+
   }
+
 
 
   /**
-   * Spring统一响应格式
+   * Spring ApiResponse格式
+   *
+   * {
+   *   success:true,
+   *   data:{}
+   * }
    */
-  if (
+  if(
     body &&
-    body.success === true
-  ) {
+    body.success === true &&
+    body.data !== undefined
+  ){
+
 
     return body.data as T;
 
+
   }
+
 
 
   /**
@@ -106,50 +155,78 @@ async function request<T>(
    */
   return body as T;
 
+
 }
 
 
 
+
+
+
+
 /**
- * 健康指标
+ * 健康数据
  */
 export const metricsApi = {
 
-  getSummary: () =>
+
+  getSummary:()=>
+
+
     request<HealthSummary>(
       '/metrics/summary'
     )
+
 
 };
 
 
 
+
+
+
+
 /**
- * 今日计划
+ * 今日训练计划
  */
 export const planApi = {
 
-  getTodayPlan: () =>
+
+  getTodayPlan:()=>
+
+
     request<DailyPlan>(
       '/plans/today'
     ),
 
 
-  updateTask: (
-    taskId: string,
-    completed: boolean
+
+  updateTask:(
+    taskId:string,
+    completed:boolean
   ) =>
+
+
     request<DailyTask>(
       `/plans/today/tasks/${encodeURIComponent(taskId)}`,
       {
-        method: 'PATCH',
-        body: JSON.stringify({
+
+        method:'PATCH',
+
+        body:JSON.stringify({
           completed
         })
+
       }
+
     )
 
+
 };
+
+
+
+
 
 
 
@@ -158,12 +235,22 @@ export const planApi = {
  */
 export const reportApi = {
 
-  getWeeklyReport: () =>
+
+  getWeeklyReport:()=>
+
+
     request<WeeklyReport>(
       '/reports/weekly/latest'
     )
 
+
 };
+
+
+
+
+
+
 
 
 
@@ -171,46 +258,67 @@ export const reportApi = {
  * SSE流式聊天
  */
 async function streamChat(
-  message: string,
-  onChunk: (delta: string) => void,
-  signal?: AbortSignal
-): Promise<string> {
+  message:string,
+  onChunk:(delta:string)=>void,
+  signal?:AbortSignal
+):Promise<string>{
 
 
-  const response = await fetch(
-    `${baseURL}/agent/chat/stream`,
-    {
-      method: 'POST',
 
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream'
-      },
+  const response =
+    await fetch(
+      `${baseURL}/agent/chat/stream`,
+      {
 
-      body: JSON.stringify({
-        message
-      }),
+        method:'POST',
 
-      signal
-    }
-  );
+        headers:{
+
+          'Content-Type':
+            'application/json',
+
+          Accept:
+            'text/event-stream',
+             'ngrok-skip-browser-warning':'true'
+
+        },
 
 
-  if (
+        body:JSON.stringify({
+          message
+        }),
+
+
+        signal
+
+      }
+
+    );
+
+
+
+
+
+  if(
     !response.ok ||
     !response.body
-  ) {
+  ){
+
 
     const detail =
       await response.text()
-        .catch(() => '');
+        .catch(()=>'');
+
 
 
     throw new Error(
       `HTTP ${response.status} ${detail.slice(0,120)}`
     );
 
+
   }
+
+
 
 
 
@@ -218,41 +326,51 @@ async function streamChat(
     response.body.getReader();
 
 
+
   const decoder =
     new TextDecoder('utf-8');
 
 
-  let buffer = '';
 
-  let full = '';
+  let buffer='';
+
+  let full='';
+
+
 
 
 
   try {
 
 
-    while(true) {
+    while(true){
 
 
       const {
         done,
         value
-      } = await reader.read();
+      } =
+        await reader.read();
 
 
 
-      if(done) {
+      if(done){
+
         break;
+
       }
 
 
 
-      buffer += decoder.decode(
-        value,
-        {
-          stream:true
-        }
-      );
+
+      buffer +=
+        decoder.decode(
+          value,
+          {
+            stream:true
+          }
+        );
+
 
 
 
@@ -261,12 +379,16 @@ async function streamChat(
 
 
 
+
       buffer =
         frames.pop() ?? '';
 
 
 
-      for(const frame of frames) {
+
+      for(
+        const frame of frames
+      ){
 
 
         const payload =
@@ -277,7 +399,7 @@ async function streamChat(
         if(
           !payload ||
           payload === '[DONE]'
-        ) {
+        ){
 
           continue;
 
@@ -290,21 +412,32 @@ async function streamChat(
 
         onChunk(payload);
 
+
       }
+
 
     }
 
 
-  } finally {
+
+  }finally{
+
 
     reader.releaseLock();
+
 
   }
 
 
+
   return full;
 
+
 }
+
+
+
+
 
 
 
@@ -313,7 +446,7 @@ async function streamChat(
  */
 function parseSseFrame(
   frame:string
-):string|null {
+):string|null{
 
 
   const dataLines =
@@ -325,15 +458,31 @@ function parseSseFrame(
       )
       .map(
         line =>
-          line.slice(5).trimStart()
+          line
+            .slice(5)
+            .trimStart()
       );
 
 
-  return dataLines.length
-    ? dataLines.join('\n')
-    : null;
+
+  if(
+    dataLines.length===0
+  ){
+
+    return null;
+
+  }
+
+
+
+  return dataLines.join('\n');
+
 
 }
+
+
+
+
 
 
 
@@ -344,45 +493,61 @@ function parseSseFrame(
 export const agentApi = {
 
 
-  getContext: () =>
+
+  getContext:()=>
+
+
     request<AgentContext>(
       '/agent/context'
     ),
 
 
 
-  getDailyReview: () =>
+
+  getDailyReview:()=>
+
+
     request<AgentReview>(
       '/agent/daily-review'
     ),
 
 
 
-  chat: (
+
+  chat:(
     message:string
   ) =>
+
+
     request<ChatResponse>(
       '/agent/chat',
       {
+
         method:'POST',
 
         body:JSON.stringify({
           message
         })
+
       }
+
     ),
 
 
 
-  chatStream: (
+
+  chatStream:(
     message:string,
     onChunk:(delta:string)=>void,
     signal?:AbortSignal
   ) =>
+
+
     streamChat(
       message,
       onChunk,
       signal
     )
+
 
 };

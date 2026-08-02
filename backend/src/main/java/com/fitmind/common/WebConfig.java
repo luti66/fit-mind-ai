@@ -14,8 +14,8 @@ public class WebConfig implements WebMvcConfigurer {
 
         registry.addMapping("/api/**")
                 .allowedOrigins(
-                     "https://*.vercel.app",
-                    "http://localhost:*"
+                    "https://fitmind-ai-mu.vercel.app",
+                    "http://localhost:5173"
                 )
                 .allowedMethods(
                         "GET",
@@ -26,6 +26,7 @@ public class WebConfig implements WebMvcConfigurer {
                         "OPTIONS"
                 )
                 .allowedHeaders("*")
-                .allowCredentials(true);
+                .allowCredentials(true)
+                 .maxAge(3600);
     }
 }
