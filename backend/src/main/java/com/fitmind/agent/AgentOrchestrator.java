@@ -97,7 +97,7 @@ public class AgentOrchestrator {
         actions.add(new AgentAction("plan", "安排明日低冲击任务",
                 "保留8分钟步行、5分钟拉伸和一餐记录。", "high"));
         actions.add(new AgentAction("reminder", "22:00 温和复盘",
-                "如果未记录，先询问阻碍，再给出降级任务。", "medium"));
+                "如果未记录，先询问障碍，再给出降级任务。", "medium"));
         actions.add(new AgentAction("reward", "记录连续性奖励",
                 "完成拉伸已计入非体重成就。", "low"));
 
@@ -112,10 +112,10 @@ public class AgentOrchestrator {
         }
 
         String reasoning = String.format(
-                "体重 %skg，BMI %s (%s)。%s。" +
+                "体重 %skg，BMI %s (%s)。目标%s。" +
                 "体重趋势: %s (周变化 %skg)。" +
                 "当前记忆包含 %d 条相关记录，%d 个活跃风险标记。" +
-                "工具输出: 报告摘要「%s」",
+                "工具输出: 报告摘要。%s",
                 summary.weightKg(), summary.bmi(), bmi.category(),
                 "减脂与运动习惯养成",
                 weightAnalysis.assessment(),
@@ -124,7 +124,7 @@ public class AgentOrchestrator {
                 memoryCtx.activeRisks().size(),
                 report.summary()
         );
-        String reflection = "建议已通过安全检查：无跑跳动作，无极端节食，任务可以在工作日碎片时间完成。";
+        String reflection = "建议已通过安全检查：无跳跃动作，无极端节食，任务可以在工作日碎片时间完成。";
 
         memoryService.observe(defaultUserId, MemoryType.EPISODE, "daily_review",
                 "Daily review completed. Reasoning: " + reasoning,
@@ -153,21 +153,101 @@ public class AgentOrchestrator {
     }
 
     public ChatResponse chat(String message) {
-        // 1. Assemble real user context from the database
         AgentContext ctx = contextService.build(defaultUserId);
 
-        // 2. Store user message as an episode
         memoryService.observe(defaultUserId, MemoryType.EPISODE, "chat",
                 "用户说: " + message, 0.5, 0.9, "user",
                 List.of("chat"), Map.of());
 
-        // 3. Generate answer via LLM when configured, otherwise fallback
-        String answer = generateAnswer(ctx, message);
+        String intent = classifyIntent(message);
+        String answer;
+        List<AgentAction> actions = List.of();
 
-        var actions = List.of(new AgentAction("adaptive_plan", "生成替代任务",
-                "把今天训练降级为饭后慢走8分钟。", "high"));
+        switch (intent) {
+            case "DATA":
+                answer = dataQueryAnswer(ctx, message);
+                break;
+            case "CASUAL":
+                answer = casualAnswer(message);
+                break;
+            default:
+                answer = generateAnswer(ctx, message);
+                actions = List.of(new AgentAction("adaptive_plan", "生成替代任务",
+                        "把今天训练降级为饭后慢走8分钟。", "high"));
+                break;
+        }
 
         return new ChatResponse(answer, actions);
+    }
+
+    /**
+     * Classify the user message into a simple intent so that casual chat and
+     * data queries do not always produce the same fitness advice.
+     */
+    private String classifyIntent(String message) {
+        String m = message == null ? "" : message.trim().toLowerCase();
+        if (m.isEmpty()) {
+            return "FITNESS";
+        }
+        String[] dataKeywords = {"体重", "bmi", "身高", "多少kg", "多少公斤", "完成率", "任务完成", "今日任务", "周报", "消耗", "卡路里"};
+        for (String k : dataKeywords) {
+            if (m.contains(k)) {
+                return "DATA";
+            }
+        }
+        String[] casualKeywords = {"你好", "你是谁", "在干嘛", "在干什么", "干嘛呢", "哈哈", "谢谢", "再见", "hello", "hi"};
+        for (String k : casualKeywords) {
+            if (m.contains(k)) {
+                return "CASUAL";
+            }
+        }
+        return "FITNESS";
+    }
+
+    private String casualAnswer(String message) {
+        return "你好呀！我在帮你管理今天的健康计划。想聊减脂、运动安排，或者查看体重/BMI数据，直接告诉我就好。";
+    }
+
+    private String dataQueryAnswer(AgentContext ctx, String message) {
+        StringBuilder sb = new StringBuilder();
+        String m = message == null ? "" : message.trim().toLowerCase();
+        boolean any = false;
+        if (m.contains("体重") || m.contains("多少kg") || m.contains("多少公斤")) {
+            sb.append("当前体重：").append(ctx.weight() != null ? ctx.weight() + " kg" : "未知").append("。");
+            any = true;
+        }
+        if (m.contains("bmi")) {
+            if (any) sb.append(" ");
+            sb.append("BMI：").append(ctx.bmi() != null ? ctx.bmi() : "未知").append("。");
+            any = true;
+        }
+        if (m.contains("身高")) {
+            if (any) sb.append(" ");
+            sb.append("身高：").append(ctx.height() > 0 ? ctx.height() + " cm" : "未知").append("。");
+            any = true;
+        }
+        if (m.contains("完成率") || m.contains("任务完成") || m.contains("今日任务")) {
+            if (any) sb.append(" ");
+            sb.append("今日任务完成 ").append(ctx.completedTasks()).append("/").append(ctx.totalTasks())
+                    .append("（完成率 ").append(ctx.completionRate()).append("%）。");
+            any = true;
+        }
+        if (m.contains("周报")) {
+            if (any) sb.append(" ");
+            if (ctx.weeklyReports() != null && !ctx.weeklyReports().isEmpty()) {
+                WeeklyReportSummary w = ctx.weeklyReports().get(0);
+                sb.append("最近周报：").append(w.headline()).append("（评估：").append(w.assessment()).append("）。");
+            } else {
+                sb.append("暂时还没有周报数据。");
+            }
+            any = true;
+        }
+        if (!any) {
+            sb.append("你的健康档案：体重 ").append(ctx.weight()).append(" kg，BMI ").append(ctx.bmi())
+                    .append("，今日任务完成 ").append(ctx.completedTasks()).append("/").append(ctx.totalTasks())
+                    .append("。");
+        }
+        return sb.toString();
     }
 
     private String generateAnswer(AgentContext ctx, String message) {
