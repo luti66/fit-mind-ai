@@ -17,7 +17,7 @@ import type {
  *
  * Resolution order:
  *   1. `VITE_API_BASE_URL` (set in .env.production / Vercel env)
- *        e.g. https://your-backend.onrender.com/api
+ *        e.g. https://rendering-daybed-subdivide.ngrok-free.dev/api
  *   2. fallback '/api' (Vite dev proxy -> http://localhost:8080/api)
  *
  * Final URL example (dev):  /api  +  /metrics/summary  =  /api/metrics/summary
@@ -27,12 +27,24 @@ import type {
 
 const baseURL: string = import.meta.env.VITE_API_BASE_URL || '/api';
 
+/**
+ * ngrok free tier serves an interstitial page for browser traffic.
+ * Sending this header lets browsers bypass it and reach the real API.
+ */
+const DEFAULT_HEADERS: Record<string, string> = {
+  'Content-Type': 'application/json',
+  'ngrok-skip-browser-warning': 'true'
+};
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${baseURL}${path}`, {
-      headers: { 'Content-Type': 'application/json' },
-      ...init
+      ...init,
+      headers: {
+        ...DEFAULT_HEADERS,
+        ...(init.headers as Record<string, string> | undefined)
+      }
     });
   } catch {
     throw new Error(`无法连接后端服务（${baseURL}）`);
